@@ -84,6 +84,17 @@ def message_events_from_websocket(websocket: Connection):
         return int((perf_counter_ns() - start_time) / 1000)
 
     with suppress(ConnectionClosed), websocket:
+        # explicitly request all data
+        websocket.send(
+            {
+                "control": {
+                    "frame.particle_subset": None,
+                    "frame.discard_velocities": False,
+                    "frame.discard_forces": False,
+                }
+            }
+        )
+
         for data in websocket:
             if isinstance(data, bytes):
                 yield MessageEvent(

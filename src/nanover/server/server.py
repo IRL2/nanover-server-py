@@ -1,8 +1,10 @@
 import concurrent.futures
+import dataclasses
 import errno
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
 from dataclasses import dataclass
+from logging import getLogger
 from socket import socket
 from ssl import SSLContext
 from typing import Protocol, Self
@@ -55,6 +57,7 @@ class WebSocketServer:
 
     def __init__(self, app_server: AppServer):
         self.app_server = app_server
+        self.default_frame_options = ClientFrameOptions()
         self._cancellation = CancellationToken()
         self._threads = ThreadPoolExecutor(thread_name_prefix="WebSocketServer")
         self._servers: list[ServerLike] = []
@@ -118,7 +121,12 @@ class WebSocketServer:
             self.app_server.add_service(service, _get_server_port(server))
 
     def _handle_client(self, websocket: ServerConnection) -> None:
-        _WebSocketClientHandler(self.app_server, websocket, self._cancellation).listen()
+        _WebSocketClientHandler(
+            self.app_server,
+            websocket,
+            self._cancellation,
+            self.default_frame_options,
+        ).listen()
 
     def __enter__(self) -> Self:
         return self
@@ -145,6 +153,7 @@ class _WebSocketClientHandler:
         app_server: AppServer,
         websocket: ServerConnection,
         cancellation: CancellationToken,
+        default_frame_options: ClientFrameOptions,
     ):
         self.app_server = app_server
         self.websocket = websocket
@@ -155,7 +164,7 @@ class _WebSocketClientHandler:
 
         self.user_id: str | None = None
 
-        self.frame_options = ClientFrameOptions()
+        self.frame_options = default_frame_options
 
         def send_command(message):
             self.websocket.send(msgpack.packb({"command": message}))
@@ -164,6 +173,7 @@ class _WebSocketClientHandler:
             send_command, command_service=app_server
         )
 
+        self._logger = getLogger("client handler")
         self._threads = ThreadPoolExecutor(thread_name_prefix="WebSocketClientHandler")
 
     def close(self):
@@ -210,6 +220,7 @@ class _WebSocketClientHandler:
             self.frame_publisher.send_frame(frame)
 
         def handle_control_update(control: dict):
+            self.frame_options = dataclasses.replace(self.frame_options)
             self.frame_options.particles_subset = control.get(
                 "frame.particles_subset", self.frame_options.particles_subset
             )

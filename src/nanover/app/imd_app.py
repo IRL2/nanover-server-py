@@ -12,6 +12,7 @@ from nanover.core.commands import CommandHandler, CommandService
 from nanover.essd import DiscoveryServer, ServiceHub
 from nanover.imd import ImdStateWrapper
 from nanover.server import WebSocketServer
+from nanover.server.server import ClientFrameOptions
 from nanover.trajectory import FramePublisher
 from nanover.utilities.change_buffers import DictionaryChange
 from nanover.utilities.state_dictionary import StateDictionary
@@ -32,7 +33,7 @@ class NanoverImdApplication(AppServer):
 
     DEFAULT_SERVER_NAME: str = "NanoVer iMD Server"
     _imd_state: ImdStateWrapper
-    _server_ws: Any = None
+    _server_ws: WebSocketServer | None = None
 
     @classmethod
     def null_server(cls):
@@ -148,6 +149,12 @@ class NanoverImdApplication(AppServer):
         :return: An :class:`ImdStateWrapper` for tracking interactions.
         """
         return self._imd_state
+
+    @property
+    def default_frame_options(self) -> ClientFrameOptions | None:
+        if self._server_ws is None:
+            return None
+        return self._server_ws.default_frame_options
 
     def serve_websocket(
         self, *, insecure=True, ssl: SSLContext | None = None, port: int = 0

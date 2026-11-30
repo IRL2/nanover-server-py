@@ -141,8 +141,10 @@ class FrameData:
 
     def compute_positions_subset(self, subset: list[int]):
         indexes = np.array(subset, dtype=np.uint32)
-        self.frame_dict["particle.subset"] = indexes
-        self.frame_dict["particle.positions.subset"] = self.particle_positions[indexes]
+        self.frame_dict[keys.PARTICLE_SUBSET] = indexes
+        self.frame_dict[keys.PARTICLE_POSITIONS_SUBSET] = self.particle_positions[
+            indexes
+        ]
 
     def __init__(self, frame_dict: FrameDict | None = None):
         self.frame_dict = frame_dict or {}
