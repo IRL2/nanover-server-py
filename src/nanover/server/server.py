@@ -2,6 +2,7 @@ import concurrent.futures
 import errno
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
+from dataclasses import dataclass
 from socket import socket
 from ssl import SSLContext
 from typing import Protocol, Self
@@ -126,6 +127,13 @@ class WebSocketServer:
         self.close()
 
 
+@dataclass(kw_only=True)
+class ClientFrameOptions:
+    particles_subset: list[int] | None = None
+    discard_velocities: bool = False
+    discard_forces: bool = False
+
+
 class _WebSocketClientHandler:
     """
     Handles the connection of a single client to the server, subscribing to the server's app server and passing on
@@ -146,6 +154,8 @@ class _WebSocketClientHandler:
         cancellation.subscribe_cancellation(self.close)
 
         self.user_id: str | None = None
+
+        self.frame_options = ClientFrameOptions()
 
         def send_command(message):
             self.websocket.send(msgpack.packb({"command": message}))
@@ -169,6 +179,15 @@ class _WebSocketClientHandler:
         return self.app_server.state_dictionary
 
     def send_frame(self, frame: FrameData):
+        if self.frame_options.discard_forces:
+            del frame.particle_forces
+            del frame.particle_forces_system
+        if self.frame_options.discard_velocities:
+            del frame.particle_velocities
+        if self.frame_options.particles_subset:
+            frame.compute_positions_subset(self.frame_options.particles_subset)
+            del frame.particle_positions
+
         self.send_message({"frame": frame.pack_to_dict()})
 
     def send_state_update(self, change: DictionaryChange):
@@ -190,12 +209,25 @@ class _WebSocketClientHandler:
                 self.frame_publisher.send_clear()
             self.frame_publisher.send_frame(frame)
 
+        def handle_control_update(control: dict):
+            self.frame_options.particles_subset = control.get(
+                "frame.particles_subset", self.frame_options.particles_subset
+            )
+            self.frame_options.discard_velocities = control.get(
+                "frame.discard_velocities", self.frame_options.discard_velocities
+            )
+            self.frame_options.discard_forces = control.get(
+                "frame.discard_forces", self.frame_options.discard_forces
+            )
+
         if "state" in message:
             handle_state_update(message["state"])
         if "command" in message:
             self._command_handler.handle_message(message["command"])
         if "frame" in message:
             handle_frame_update(message["frame"])
+        if "control" in message:
+            handle_control_update(message["control"])
 
     def listen(self, frame_interval=1 / 30, state_interval=1 / 30):
         # TODO: error handling!!

@@ -35,7 +35,10 @@ class _Shortcut:
         def setter(self: "FrameData", value):
             self.frame_dict[shortcut.key] = value
 
-        return property(fget=getter, fset=setter)
+        def deleter(self: "FrameData"):
+            self.frame_dict.pop(shortcut.key, None)
+
+        return property(fget=getter, fset=setter, fdel=deleter)
 
 
 def _shortcut(key: str) -> Any:
@@ -135,6 +138,11 @@ class FrameData:
         (indicating frame reset).
         """
         self.frame_dict = merge_frame_dicts(self.frame_dict, other.frame_dict)
+
+    def compute_positions_subset(self, subset: list[int]):
+        indexes = np.array(subset, dtype=np.uint32)
+        self.frame_dict["particle.subset"] = indexes
+        self.frame_dict["particle.positions.subset"] = self.particle_positions[indexes]
 
     def __init__(self, frame_dict: FrameDict | None = None):
         self.frame_dict = frame_dict or {}
