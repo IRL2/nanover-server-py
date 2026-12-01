@@ -12,6 +12,7 @@ from nanover.core.commands import CommandHandler, CommandService
 from nanover.essd import DiscoveryServer, ServiceHub
 from nanover.imd import ImdStateWrapper
 from nanover.server import WebSocketServer
+from nanover.server.server import ClientFrameOptions
 from nanover.trajectory import FramePublisher
 from nanover.utilities.change_buffers import DictionaryChange
 from nanover.utilities.state_dictionary import StateDictionary
@@ -30,7 +31,7 @@ class NanoverImdApplication(AppServer):
 
     DEFAULT_SERVER_NAME: str = "NanoVer iMD Server"
     _imd_state: ImdStateWrapper
-    _server_ws: Any = None
+    _server_ws: WebSocketServer | None = None
 
     @classmethod
     def null_server(cls):
@@ -92,6 +93,7 @@ class NanoverImdApplication(AppServer):
         self._discovery = discovery
         self._service_hub = ServiceHub(name=name, address=address)
 
+        self._shared_frame_options = ClientFrameOptions()
         self._imd_state = ImdStateWrapper(self._state_dictionary)
         add_scene_update_shim(self)
 
@@ -146,12 +148,17 @@ class NanoverImdApplication(AppServer):
         """
         return self._imd_state
 
+    @property
+    def shared_frame_options(self) -> ClientFrameOptions:
+        return self._shared_frame_options
+
     def serve_websocket(
         self, *, insecure=True, ssl: SSLContext | None = None, port: int = 0
     ):
         self._server_ws = WebSocketServer.basic_server(
             self, insecure=insecure, ssl=ssl, port=port
         )
+        self._server_ws.shared_frame_options = self.shared_frame_options
         return self._server_ws
 
     def close(self):

@@ -12,7 +12,7 @@ def example_playback_mda():
 
 
 def make_example_playback_mda():
-    universe = Universe(PDB_PATH, DCD_PATH)
+    universe = Universe(PDB_PATH, DCD_PATH, to_guess=("bonds",))
     return UniverseSimulation.from_universe(universe)
 
 

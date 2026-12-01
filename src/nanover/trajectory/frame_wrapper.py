@@ -35,7 +35,10 @@ class _Shortcut:
         def setter(self: "FrameData", value):
             self.frame_dict[shortcut.key] = value
 
-        return property(fget=getter, fset=setter)
+        def deleter(self: "FrameData"):
+            self.frame_dict.pop(shortcut.key, None)
+
+        return property(fget=getter, fset=setter, fdel=deleter)
 
 
 def _shortcut(key: str) -> Any:
@@ -74,6 +77,9 @@ class FrameData:
     particle_colors: ColorArray = _shortcut(keys.PARTICLE_COLORS)
     particle_names: StringArray = _shortcut(keys.PARTICLE_NAMES)
     particle_residues: IndexArray = _shortcut(keys.PARTICLE_RESIDUES)
+
+    particle_subset: IndexArray = _shortcut(keys.PARTICLE_SUBSET)
+    particle_positions_subset: FloatArray = _shortcut(keys.PARTICLE_POSITIONS_SUBSET)
 
     residue_count: int = _shortcut(keys.RESIDUE_COUNT)
     residue_names: StringArray = _shortcut(keys.RESIDUE_NAMES)

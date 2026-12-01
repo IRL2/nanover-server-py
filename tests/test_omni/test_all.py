@@ -1,6 +1,8 @@
+import time
 from unittest.mock import patch
 
 import numpy
+import numpy as np
 import pytest
 from nanover.imd import ParticleInteraction
 from nanover.testing import (
@@ -9,6 +11,7 @@ from nanover.testing import (
     assert_not_in_soon,
 )
 from nanover.testing.asserts import assert_true_soon
+from nanover.trajectory import keys
 from nanover.trajectory.keys import SERVER_TIMESTAMP, SIMULATION_EXCEPTION
 from nanover.utilities.change_buffers import DictionaryChange
 
@@ -216,3 +219,23 @@ def test_interaction_invalid_particle_index(sim_factory):
             lambda: interaction_id,
             lambda: runner.app_server.imd.active_interactions,
         )
+
+
+@pytest.mark.parametrize("sim_factory", SIMULATION_FACTORIES_ALL)
+def test_particle_subset_frame_option(sim_factory):
+    """
+    Test that the particle subset frame option correctly sends only the desired particles.
+    """
+    with (
+        make_runner(sim_factory()) as runner,
+        make_connected_client_from_runner(runner) as client,
+    ):
+        runner.load(0)
+        frame = client.wait_until_minimum_usable_frame()
+        count = frame.particle_count // 2
+
+        runner.shared_frame_options.particles_subset = list(range(count))
+        assert_not_in_soon(lambda: keys.PARTICLE_POSITIONS, lambda: client.frames[-1])
+
+        assert np.allclose(client.frames[-1].particle_subset, runner.shared_frame_options.particles_subset)
+        assert len(client.frames[-1].particle_positions_subset) == count

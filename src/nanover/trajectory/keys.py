@@ -26,6 +26,9 @@ PARTICLE_RESIDUES = (
 )
 PARTICLE_COUNT = "particle.count"
 
+PARTICLE_SUBSET = "particle.subset"
+PARTICLE_POSITIONS_SUBSET = "particle.positions.subset"
+
 RESIDUE_NAMES = "residue.names"
 RESIDUE_IDS = "residue.ids"  # Index of the chain each residue belongs to.
 RESIDUE_CHAINS = "residue.chains"

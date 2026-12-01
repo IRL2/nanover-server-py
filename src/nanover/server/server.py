@@ -1,12 +1,17 @@
 import concurrent.futures
+import dataclasses
 import errno
+from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
+from dataclasses import dataclass
+from logging import getLogger
 from socket import socket
 from ssl import SSLContext
 from typing import Protocol, Self
 
 import msgpack
+import numpy as np
 from websockets.sync.server import Server, ServerConnection, serve
 
 from nanover.core import MAX_MESSAGE_SIZE, AppServer
@@ -54,6 +59,7 @@ class WebSocketServer:
 
     def __init__(self, app_server: AppServer):
         self.app_server = app_server
+        self.shared_frame_options = ClientFrameOptions()
         self._cancellation = CancellationToken()
         self._threads = ThreadPoolExecutor(thread_name_prefix="WebSocketServer")
         self._servers: list[ServerLike] = []
@@ -117,13 +123,37 @@ class WebSocketServer:
             self.app_server.add_service(service, _get_server_port(server))
 
     def _handle_client(self, websocket: ServerConnection) -> None:
-        _WebSocketClientHandler(self.app_server, websocket, self._cancellation).listen()
+        _WebSocketClientHandler(
+            self.app_server,
+            websocket,
+            self._cancellation,
+            self.shared_frame_options,
+        ).listen()
 
     def __enter__(self) -> Self:
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
         self.close()
+
+
+@dataclass(kw_only=True)
+class ClientFrameOptions:
+    particles_subset: Iterable[int] | None = None
+    discard_velocities: bool = False
+    discard_forces: bool = False
+
+    def apply(self, frame: FrameData):
+        if self.discard_forces:
+            del frame.particle_forces
+            del frame.particle_forces_system
+        if self.discard_velocities:
+            del frame.particle_velocities
+        if self.particles_subset is not None:
+            subset = np.asarray(self.particles_subset, dtype=np.uint32)
+            frame.particle_subset = subset
+            frame.particle_positions_subset = frame.particle_positions[subset]
+            del frame.particle_positions
 
 
 class _WebSocketClientHandler:
@@ -137,6 +167,7 @@ class _WebSocketClientHandler:
         app_server: AppServer,
         websocket: ServerConnection,
         cancellation: CancellationToken,
+        default_frame_options: ClientFrameOptions,
     ):
         self.app_server = app_server
         self.websocket = websocket
@@ -147,6 +178,8 @@ class _WebSocketClientHandler:
 
         self.user_id: str | None = None
 
+        self.frame_options = default_frame_options
+
         def send_command(message):
             self.websocket.send(msgpack.packb({"command": message}))
 
@@ -154,6 +187,7 @@ class _WebSocketClientHandler:
             send_command, command_service=app_server
         )
 
+        self._logger = getLogger("client handler")
         self._threads = ThreadPoolExecutor(thread_name_prefix="WebSocketClientHandler")
 
     def close(self):
@@ -169,6 +203,7 @@ class _WebSocketClientHandler:
         return self.app_server.state_dictionary
 
     def send_frame(self, frame: FrameData):
+        self.frame_options.apply(frame)
         self.send_message({"frame": frame.pack_to_dict()})
 
     def send_state_update(self, change: DictionaryChange):
@@ -178,24 +213,34 @@ class _WebSocketClientHandler:
         self.websocket.send(msgpack.packb(message, default=fallback_encoder))
 
     def recv_message(self, message: dict):
-        def handle_state_update(update):
-            change = DictionaryChange.from_dict(update)
-            if self.user_id is None:
-                self.user_id = _find_user_id(change)
-            self.state_dictionary.update_state(None, change)
-
-        def handle_frame_update(frame: dict):
-            frame = FrameData.unpack_from_dict(frame)
-            if frame.frame_index == 0:
-                self.frame_publisher.send_clear()
-            self.frame_publisher.send_frame(frame)
-
         if "state" in message:
-            handle_state_update(message["state"])
+            self.handle_state_update(message["state"])
         if "command" in message:
             self._command_handler.handle_message(message["command"])
         if "frame" in message:
-            handle_frame_update(message["frame"])
+            self.handle_frame_update(message["frame"])
+        if "control" in message:
+            self.handle_control_update(message["control"])
+
+    def handle_state_update(self, update):
+        change = DictionaryChange.from_dict(update)
+        if self.user_id is None:
+            self.user_id = _find_user_id(change)
+        self.state_dictionary.update_state(None, change)
+
+    def handle_frame_update(self, frame: dict):
+        frame = FrameData.unpack_from_dict(frame)
+        if frame.frame_index == 0:
+            self.frame_publisher.send_clear()
+        self.frame_publisher.send_frame(frame)
+
+    def handle_control_update(self, control: dict):
+        frame_changes = {
+            key.removeprefix("frame."): value
+            for key, value in control.items()
+            if key.startswith("frame.")
+        }
+        self.frame_options = dataclasses.replace(self.frame_options, **frame_changes)
 
     def listen(self, frame_interval=1 / 30, state_interval=1 / 30):
         # TODO: error handling!!
