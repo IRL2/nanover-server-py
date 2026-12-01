@@ -146,6 +146,11 @@ class NanoverServerUtilities(NanoverSharedUtilities):
     def current_frame(self) -> FrameData:
         return self.app_server.frame_publisher.current_frame or FrameData()
 
+    def dont_send_solvent(self):
+        universe = frame_data_to_mdanalysis(self.current_frame)
+        solvent = universe.select_atoms("not resname HOH").indices
+        self.runner.app_server.default_frame_options.particles_subset = solvent
+
     def show_logging(self):
         output = Output()
 

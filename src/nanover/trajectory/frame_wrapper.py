@@ -78,6 +78,9 @@ class FrameData:
     particle_names: StringArray = _shortcut(keys.PARTICLE_NAMES)
     particle_residues: IndexArray = _shortcut(keys.PARTICLE_RESIDUES)
 
+    particle_subset: IndexArray = _shortcut(keys.PARTICLE_SUBSET)
+    particle_positions_subset: FloatArray = _shortcut(keys.PARTICLE_POSITIONS_SUBSET)
+
     residue_count: int = _shortcut(keys.RESIDUE_COUNT)
     residue_names: StringArray = _shortcut(keys.RESIDUE_NAMES)
     residue_ids: StringArray = _shortcut(keys.RESIDUE_IDS)
@@ -139,12 +142,9 @@ class FrameData:
         """
         self.frame_dict = merge_frame_dicts(self.frame_dict, other.frame_dict)
 
-    def compute_positions_subset(self, subset: list[int]):
-        indexes = np.array(subset, dtype=np.uint32)
-        self.frame_dict[keys.PARTICLE_SUBSET] = indexes
-        self.frame_dict[keys.PARTICLE_POSITIONS_SUBSET] = self.particle_positions[
-            indexes
-        ]
+    def compute_positions_subset(self, subset: list[int] | np.ndarray):
+        self.particle_subset = np.asarray(subset, dtype=np.uint32)
+        self.particle_positions_subset = self.particle_positions[self.particle_subset]
 
     def __init__(self, frame_dict: FrameDict | None = None):
         self.frame_dict = frame_dict or {}
