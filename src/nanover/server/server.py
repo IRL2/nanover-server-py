@@ -150,10 +150,9 @@ class ClientFrameOptions:
         if self.discard_velocities:
             del frame.particle_velocities
         if self.particles_subset is not None:
-            frame.particle_subset = np.asarray(self.particles_subset, dtype=np.uint32)
-            frame.particle_positions_subset = frame.particle_positions[
-                frame.particle_subset
-            ]
+            subset = np.asarray(self.particles_subset, dtype=np.uint32)
+            frame.particle_subset = subset
+            frame.particle_positions_subset = frame.particle_positions[subset]
             del frame.particle_positions
 
 
@@ -214,38 +213,34 @@ class _WebSocketClientHandler:
         self.websocket.send(msgpack.packb(message, default=fallback_encoder))
 
     def recv_message(self, message: dict):
-        def handle_state_update(update):
-            change = DictionaryChange.from_dict(update)
-            if self.user_id is None:
-                self.user_id = _find_user_id(change)
-            self.state_dictionary.update_state(None, change)
-
-        def handle_frame_update(frame: dict):
-            frame = FrameData.unpack_from_dict(frame)
-            if frame.frame_index == 0:
-                self.frame_publisher.send_clear()
-            self.frame_publisher.send_frame(frame)
-
-        def handle_control_update(control: dict):
-            self.frame_options = dataclasses.replace(self.frame_options)
-            self.frame_options.particles_subset = control.get(
-                "frame.particles_subset", self.frame_options.particles_subset
-            )
-            self.frame_options.discard_velocities = control.get(
-                "frame.discard_velocities", self.frame_options.discard_velocities
-            )
-            self.frame_options.discard_forces = control.get(
-                "frame.discard_forces", self.frame_options.discard_forces
-            )
-
         if "state" in message:
-            handle_state_update(message["state"])
+            self.handle_state_update(message["state"])
         if "command" in message:
             self._command_handler.handle_message(message["command"])
         if "frame" in message:
-            handle_frame_update(message["frame"])
+            self.handle_frame_update(message["frame"])
         if "control" in message:
-            handle_control_update(message["control"])
+            self.handle_control_update(message["control"])
+
+    def handle_state_update(self, update):
+        change = DictionaryChange.from_dict(update)
+        if self.user_id is None:
+            self.user_id = _find_user_id(change)
+        self.state_dictionary.update_state(None, change)
+
+    def handle_frame_update(self, frame: dict):
+        frame = FrameData.unpack_from_dict(frame)
+        if frame.frame_index == 0:
+            self.frame_publisher.send_clear()
+        self.frame_publisher.send_frame(frame)
+
+    def handle_control_update(self, control: dict):
+        frame_changes = {
+            key.removeprefix("frame."): value
+            for key, value in control.items()
+            if key.startswith("frame.")
+        }
+        self.frame_options = dataclasses.replace(self.frame_options, **frame_changes)
 
     def listen(self, frame_interval=1 / 30, state_interval=1 / 30):
         # TODO: error handling!!
