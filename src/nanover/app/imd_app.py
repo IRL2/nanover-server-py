@@ -17,8 +17,6 @@ from nanover.utilities.change_buffers import DictionaryChange
 from nanover.utilities.state_dictionary import StateDictionary
 from nanover.utilities.transforms import Transform
 
-from .multiuser import add_multiuser_commands
-
 DEFAULT_SERVE_ADDRESS = "[::]"
 DEFAULT_NANOVER_PORT = 38801
 
@@ -95,7 +93,6 @@ class NanoverImdApplication(AppServer):
         self._service_hub = ServiceHub(name=name, address=address)
 
         self._imd_state = ImdStateWrapper(self._state_dictionary)
-        add_multiuser_commands(self)
         add_scene_update_shim(self)
 
     @property
