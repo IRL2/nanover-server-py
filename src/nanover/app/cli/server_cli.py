@@ -16,6 +16,7 @@ from MDAnalysis import Universe
 from nanover.app import OmniRunner, record_from_runner
 from nanover.app.discovery import DiscoveryEndpoint
 from nanover.client import NanoverImdClient
+from nanover.jupyter import NanoverServerUtilities
 from nanover.mdanalysis import UniverseSimulation
 from nanover.openmm import OpenMMSimulation
 from nanover.recording import PlaybackSimulation
@@ -145,6 +146,15 @@ def get_all_paths(path_sets: Iterable[Iterable[str]]):
                     f'Path "{pattern}" yielded 0 files.'
                 )
 
+def extra_setup(imd_runner: OmniRunner):
+    utilities = NanoverServerUtilities.from_runner(imd_runner)
+    utilities.use_recording_commands()
+    utilities.use_transform_handles()
+
+    def do_extra():
+        utilities.notify_all("EXTRA DONE!")
+
+    utilities.define_command("user/extra", label="extra function", icon="👽", handler=do_extra)
 
 @contextmanager
 def initialise_runner(arguments: argparse.Namespace):
@@ -189,6 +199,8 @@ def initialise_runner(arguments: argparse.Namespace):
             print(f"Recording to {out_path}")
 
             record_from_runner(runner, out_path)
+
+        extra_setup(runner)
 
         if arguments.cloud_discovery_host:
             endpoint = DiscoveryEndpoint.from_host(arguments.cloud_discovery_host)
