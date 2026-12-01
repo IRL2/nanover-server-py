@@ -142,10 +142,6 @@ class FrameData:
         """
         self.frame_dict = merge_frame_dicts(self.frame_dict, other.frame_dict)
 
-    def compute_positions_subset(self, subset: list[int] | np.ndarray):
-        self.particle_subset = np.asarray(subset, dtype=np.uint32)
-        self.particle_positions_subset = self.particle_positions[self.particle_subset]
-
     def __init__(self, frame_dict: FrameDict | None = None):
         self.frame_dict = frame_dict or {}
 

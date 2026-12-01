@@ -1,6 +1,7 @@
 import concurrent.futures
 import dataclasses
 import errno
+from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
 from dataclasses import dataclass
@@ -10,6 +11,7 @@ from ssl import SSLContext
 from typing import Protocol, Self
 
 import msgpack
+import numpy as np
 from websockets.sync.server import Server, ServerConnection, serve
 
 from nanover.core import MAX_MESSAGE_SIZE, AppServer
@@ -137,9 +139,22 @@ class WebSocketServer:
 
 @dataclass(kw_only=True)
 class ClientFrameOptions:
-    particles_subset: list[int] | None = None
+    particles_subset: Iterable[int] | None = None
     discard_velocities: bool = False
     discard_forces: bool = False
+
+    def apply(self, frame: FrameData):
+        if self.discard_forces:
+            del frame.particle_forces
+            del frame.particle_forces_system
+        if self.discard_velocities:
+            del frame.particle_velocities
+        if self.particles_subset is not None:
+            frame.particle_subset = np.asarray(self.particles_subset, dtype=np.uint32)
+            frame.particle_positions_subset = frame.particle_positions[
+                frame.particle_subset
+            ]
+            del frame.particle_positions
 
 
 class _WebSocketClientHandler:
@@ -189,15 +204,7 @@ class _WebSocketClientHandler:
         return self.app_server.state_dictionary
 
     def send_frame(self, frame: FrameData):
-        if self.frame_options.discard_forces:
-            del frame.particle_forces
-            del frame.particle_forces_system
-        if self.frame_options.discard_velocities:
-            del frame.particle_velocities
-        if self.frame_options.particles_subset:
-            frame.compute_positions_subset(self.frame_options.particles_subset)
-            del frame.particle_positions
-
+        self.frame_options.apply(frame)
         self.send_message({"frame": frame.pack_to_dict()})
 
     def send_state_update(self, change: DictionaryChange):
