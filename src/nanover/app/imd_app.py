@@ -95,7 +95,7 @@ class NanoverImdApplication(AppServer):
         self._discovery = discovery
         self._service_hub = ServiceHub(name=name, address=address)
 
-        self._default_frame_options = ClientFrameOptions()
+        self._shared_frame_options = ClientFrameOptions()
         self._imd_state = ImdStateWrapper(self._state_dictionary)
         add_multiuser_commands(self)
         add_scene_update_shim(self)
@@ -152,8 +152,8 @@ class NanoverImdApplication(AppServer):
         return self._imd_state
 
     @property
-    def default_frame_options(self) -> ClientFrameOptions:
-        return self._default_frame_options
+    def shared_frame_options(self) -> ClientFrameOptions:
+        return self._shared_frame_options
 
     def serve_websocket(
         self, *, insecure=True, ssl: SSLContext | None = None, port: int = 0
@@ -161,7 +161,7 @@ class NanoverImdApplication(AppServer):
         self._server_ws = WebSocketServer.basic_server(
             self, insecure=insecure, ssl=ssl, port=port
         )
-        self._server_ws.default_frame_options = self.default_frame_options
+        self._server_ws.shared_frame_options = self.shared_frame_options
         return self._server_ws
 
     def close(self):

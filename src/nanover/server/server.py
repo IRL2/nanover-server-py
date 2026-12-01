@@ -59,7 +59,7 @@ class WebSocketServer:
 
     def __init__(self, app_server: AppServer):
         self.app_server = app_server
-        self.default_frame_options = ClientFrameOptions()
+        self.shared_frame_options = ClientFrameOptions()
         self._cancellation = CancellationToken()
         self._threads = ThreadPoolExecutor(thread_name_prefix="WebSocketServer")
         self._servers: list[ServerLike] = []
@@ -127,7 +127,7 @@ class WebSocketServer:
             self.app_server,
             websocket,
             self._cancellation,
-            self.default_frame_options,
+            self.shared_frame_options,
         ).listen()
 
     def __enter__(self) -> Self:

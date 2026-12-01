@@ -175,6 +175,13 @@ class OmniRunner:
         return self._app_server
 
     @property
+    def shared_frame_options(self):
+        if isinstance(self._app_server, NanoverImdApplication):
+            return self._app_server.shared_frame_options
+        else:
+            raise NotImplementedError("Not implemented for non-standard AppServer")
+
+    @property
     def simulation(self):
         """
         The currently selected simulation.
