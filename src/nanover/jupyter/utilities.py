@@ -107,6 +107,30 @@ class NanoverSharedUtilities(ABC):
         indices = universe.select_atoms("resname HOH").indices
         self.selections.update_selection("solvent", particle_ids=indices, hide=True)
 
+    def make_ghost_from_mdanalysis(self, key: str, *, atoms):
+        from nanover.jupyter.ghosts import GhostMoleculeData, GhostMoleculeObject
+
+        return GhostMoleculeObject.from_ghost_data(
+            key,
+            ghost_data=GhostMoleculeData.from_atom_group(atoms),
+            utilities=self,
+        )
+
+    def make_ghost_from_frame_data(
+        self, key: str, *, frame_data: FrameData, atom_indices: Iterable[int]
+    ):
+        from nanover.jupyter.ghosts import GhostMoleculeData, GhostMoleculeObject
+
+        ghost_data = GhostMoleculeData.from_frame_data(
+            frame_data, atom_indices=atom_indices
+        )
+
+        return GhostMoleculeObject.from_ghost_data(
+            key,
+            ghost_data=ghost_data,
+            utilities=self,
+        )
+
 
 class NanoverClientUtilities(NanoverSharedUtilities):
     @classmethod
@@ -238,30 +262,6 @@ class NanoverServerUtilities(NanoverSharedUtilities):
             if np.linalg.norm(np.subtract(local_point, center)) < radius:
                 return handle
         return None
-
-    def make_ghost_from_mdanalysis(self, key: str, *, atoms):
-        from nanover.jupyter.ghosts import GhostMoleculeData, GhostMoleculeObject
-
-        return GhostMoleculeObject.from_ghost_data(
-            key,
-            ghost_data=GhostMoleculeData.from_atom_group(atoms),
-            utilities=self,
-        )
-
-    def make_ghost_from_frame_data(
-        self, key: str, *, frame_data: FrameData, atom_indices: Iterable[int]
-    ):
-        from nanover.jupyter.ghosts import GhostMoleculeData, GhostMoleculeObject
-
-        ghost_data = GhostMoleculeData.from_frame_data(
-            frame_data, atom_indices=atom_indices
-        )
-
-        return GhostMoleculeObject.from_ghost_data(
-            key,
-            ghost_data=ghost_data,
-            utilities=self,
-        )
 
 
 class ModesManager:
@@ -405,6 +405,10 @@ class StateKeysUtility:
     @classmethod
     def from_client(cls, client: NanoverImdClient):
         return cls(client)
+
+    @classmethod
+    def from_app_server(cls, app_server: StateService):
+        return cls(app_server)
 
     def __init__(self, state: StateService):
         self._state = state
