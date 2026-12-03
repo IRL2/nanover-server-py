@@ -250,7 +250,11 @@ class NanoverRunnerUtilities(NanoverSharedUtilities):
     def start_recording(self):
         self.stop_recording()
 
-        name = self.runner.simulation.name if self.runner.simulation is not None else "empty"
+        name = (
+            self.runner.simulation.name
+            if self.runner.simulation is not None
+            else "empty"
+        )
         self._recording_path = f"RECORDING-{self._recording_count}-{name}.nanover.zip"
         self._recorder = record_from_runner(self.runner, self._recording_path)
         self._recording_count += 1
