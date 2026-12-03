@@ -9,7 +9,7 @@ from nanover.utilities.transforms import (
     state_transform_from_matrix,
 )
 
-from . import NanoverJupyterUtilities
+from .utilities import NanoverSharedUtilities
 
 
 @dataclass(kw_only=True)
@@ -27,10 +27,10 @@ class TransformGrabData[TData: object]:
 
 class TransformGrabbingContext[TData]:
     @classmethod
-    def from_utilities(cls, utilities: NanoverJupyterUtilities):
+    def from_utilities(cls, utilities: NanoverSharedUtilities):
         return cls(utilities)
 
-    def __init__(self, utilities: NanoverJupyterUtilities):
+    def __init__(self, utilities: NanoverSharedUtilities):
         self.utilities = utilities
         self._grabs: dict[str, TransformGrabData[TData]] = {}
 

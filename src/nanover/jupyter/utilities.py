@@ -287,7 +287,7 @@ class NanoverRunnerUtilities(NanoverSharedUtilities):
 
 
 class ModesManager:
-    def __init__(self, utilities: NanoverRunnerUtilities):
+    def __init__(self, utilities: NanoverSharedUtilities):
         self._utilities = utilities
         self._active_mode = Mode()
         self._modes = {"normal": Mode()}
@@ -323,14 +323,14 @@ class ModesManager:
                     key=key, cursor=cursor, button=button
                 )
 
-        self._utilities.runner.app_server.imd.interaction_started.add_callback(
+        self._utilities.app_server.imd.interaction_started.add_callback(
             on_interaction_started
         )
-        self._utilities.runner.app_server.imd.interaction_stopped.add_callback(
+        self._utilities.app_server.imd.interaction_stopped.add_callback(
             on_interaction_stopped
         )
 
-        self._utilities.runner.app_server.imd.interaction_updated.add_callback(
+        self._utilities.app_server.imd.interaction_updated.add_callback(
             on_interaction_updated
         )
 
@@ -339,7 +339,7 @@ class ModesManager:
                 if key.startswith("cursor"):
                     on_cursor_updated(key=key, cursor=value)
 
-        self._utilities.runner.app_server.state_dictionary.content_updated.add_callback(
+        self._utilities.app_server.state_dictionary.content_updated.add_callback(
             on_state_updated
         )
 
@@ -366,7 +366,7 @@ class ModesManager:
         mode = self._modes.pop(name, None)
 
         if mode is not None:
-            self._utilities.runner.app_server.unregister_command(f"user/mode/{name}")
+            self._utilities.remove_command(f"user/mode/{name}")
 
     def clear_all_modes(self):
         for mode in set(self._modes.keys()):
@@ -385,7 +385,7 @@ class ResourceRecord:
 
 
 class ResourcesManager:
-    def __init__(self, utilities: NanoverRunnerUtilities):
+    def __init__(self, utilities: NanoverSharedUtilities):
         self._utilities = utilities
         self._resources: dict[str, ResourceRecord] = {}
 
