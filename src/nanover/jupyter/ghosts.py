@@ -5,7 +5,10 @@ import MDAnalysis as mda
 import numpy as np
 import numpy.typing as npt
 
-from nanover.jupyter import NanoverJupyterUtilities, SceneObjectsUtility
+from nanover.jupyter import (
+    SceneObjectsUtility,
+)
+from nanover.jupyter.utilities import NanoverSharedUtilities
 from nanover.trajectory import FrameData
 from nanover.utilities.transforms import Transform
 
@@ -67,7 +70,7 @@ class GhostMoleculeData:
 class GhostMoleculeObject:
     key: str
     ghost_data: GhostMoleculeData
-    utilities: NanoverJupyterUtilities
+    utilities: NanoverSharedUtilities
     visuals: SceneObjectsUtility
 
     @classmethod
@@ -75,7 +78,7 @@ class GhostMoleculeObject:
         cls,
         key: str,
         *,
-        utilities,
+        utilities: NanoverSharedUtilities,
         ghost_data: GhostMoleculeData,
         parent="simulation",
     ):
@@ -96,7 +99,7 @@ class GhostMoleculeObject:
             prefix, parent=prefix, sphere=((0, 0, 0), radius), minimal=True
         )
 
-        visuals = SceneObjectsUtility.from_runner(utilities.runner)
+        visuals = SceneObjectsUtility.from_app_server(utilities.app_server)
 
         ghost = cls(
             key=prefix,

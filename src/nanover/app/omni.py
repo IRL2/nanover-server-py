@@ -114,6 +114,8 @@ class OmniRunner:
         app_server.register_command(keys.PLAY_COMMAND, self.play)
         app_server.register_command(keys.STEP_COMMAND, self.step)
 
+        add_remote_utilities_shim(self)
+
         self._threads = ThreadPoolExecutor(max_workers=1)
         self._runner: InternalRunner | None = None
         self._run_task: Future | None = None
@@ -425,3 +427,16 @@ class InternalRunner:
                         self.simulation.reset(self.app_server)
                     case "cancel":
                         self.cancelled = True
+
+
+def add_remote_utilities_shim(runner: OmniRunner):
+    from nanover.jupyter import NanoverRunnerUtilities
+
+    utilities = NanoverRunnerUtilities.from_runner(runner)
+    utilities.define_command("dont_send_solvent", handler=utilities.dont_send_solvent)
+    utilities.define_command(
+        "use_recording_commands", handler=utilities.use_recording_commands
+    )
+    utilities.define_command(
+        "use_transform_handles", handler=utilities.use_transform_handles
+    )

@@ -24,7 +24,7 @@ from nanover.app.selection import (
     RENDERER_DEFAULT,
 )
 from nanover.client.app_client import NanoverImdClient
-from nanover.core import AppServerMinimalImd
+from nanover.core import AppServerMinimalImd, get_websocket_address_from_hub
 from nanover.core.app_server import StateService
 from nanover.core.types import CommandHandler
 from nanover.imd import ParticleInteraction
@@ -35,7 +35,8 @@ from nanover.trajectory.frame_dict import MINIMUM_USABLE_FRAME_KEYS
 from nanover.utilities.change_buffers import DictionaryChange
 from nanover.utilities.transforms import Transform, matrix_from_state_transform
 
-from . import show_runner_controls
+from ..essd import DiscoveryClient
+from .controls import show_app_server_controls, show_runner_controls
 from .modes import Mode
 
 
@@ -50,16 +51,20 @@ class NanoverSharedUtilities(ABC):
         self.handles = TransformHandlesUtility(app_server)
 
     @property
-    def scene_transform(self) -> Transform:
+    def simulation_transform(self) -> Transform:
+        """Transform from server space to simulation space, include the x-coordinate flip."""
         return self.transforms.fetch_transform("simulation") or Transform.x_axis_flip()
 
-    @scene_transform.setter
-    def scene_transform(self, value: Transform):
+    @simulation_transform.setter
+    def simulation_transform(self, value: Transform):
         self.transforms.update_transform("simulation", parent="root", transform=value)
+
+    scene_transform = simulation_transform
 
     @property
     @abstractmethod
-    def current_frame(self) -> FrameData: ...
+    def current_frame(self) -> FrameData:
+        """Current aggregate frame data."""
 
     @property
     def has_minimum_usable_frame(self):
@@ -90,25 +95,108 @@ class NanoverSharedUtilities(ABC):
 
     @property
     def box_size(self):
+        """Simulation box vectors as a vector3 of axis lengths."""
         return np.linalg.norm(self.current_frame.box_vectors, axis=1)
 
     def copy_shared_state(self):
+        """Make a full copy of the current shared state."""
         return self.app_server.copy_state()
 
     def get_shared_state_value(self, key: str, default=None):
+        """Get the current value of a given key in the shared state."""
         with self.app_server.lock_state() as state:
             return state.get(key, default)
 
     def set_shared_state_value(self, key: str, value):
+        """Set the value of a given key in the shared state."""
         self.app_server.update_state(DictionaryChange(updates={key: value}))
 
+    def notify_all(self, message: str | None = None, **kwargs):
+        """Send a notification to all clients."""
+        if message is not None:
+            kwargs["message"] = message
+
+        for command in self.app_server.commands:
+            if command.endswith("/notify"):
+                self.app_server.run_command(command, kwargs)
+
+    def define_command(
+        self, key: str, *, handler: CommandHandler, icon="❓", label="unnamed command"
+    ):
+        """Define a new command on the server."""
+        self.app_server.register_command(key, callback=handler, icon=icon, label=label)
+
+    def remove_command(self, key):
+        """Remove a command from the server."""
+        self.app_server.unregister_command(key)
+
     def hide_solvent(self):
+        """Create a selection called `solvent` that hides all residues named `HOH`."""
         universe = frame_data_to_mdanalysis(self.current_frame)
         indices = universe.select_atoms("resname HOH").indices
         self.selections.update_selection("solvent", particle_ids=indices, hide=True)
 
+    def show_controls(self):
+        """Return a Jupyter display with server controls."""
+        show_app_server_controls(self.app_server)
+
+    def make_ghost_from_mdanalysis(self, key: str, *, atoms):
+        from nanover.jupyter.ghosts import GhostMoleculeData, GhostMoleculeObject
+
+        return GhostMoleculeObject.from_ghost_data(
+            key,
+            ghost_data=GhostMoleculeData.from_atom_group(atoms),
+            utilities=self,
+        )
+
+    def make_ghost_from_frame_data(
+        self, key: str, *, frame_data: FrameData, atom_indices: Iterable[int]
+    ):
+        from nanover.jupyter.ghosts import GhostMoleculeData, GhostMoleculeObject
+
+        ghost_data = GhostMoleculeData.from_frame_data(
+            frame_data, atom_indices=atom_indices
+        )
+
+        return GhostMoleculeObject.from_ghost_data(
+            key,
+            ghost_data=ghost_data,
+            utilities=self,
+        )
+
+    def intersect_transform_handles(self, point) -> dict | None:
+        """Return the first transform handle that contains the given point, if any."""
+        for key, handle in self.handles.all_prefixed_items():
+            object_to_root = self.transforms.fetch_transform_root(handle["parent"])
+            local_point = object_to_root.points_parent_to_local(point)
+            center, radius = handle["sphere"]
+            if np.linalg.norm(np.subtract(local_point, center)) < radius:
+                return handle
+        return None
+
+    def show_logging(self):
+        """Returns a Jupyter Output element that prints out everything logged via python."""
+        output = Output()
+
+        class Handler(logging.Handler):
+            def emit(self, record: logging.LogRecord):
+                with output:
+                    print(self.format(record))
+
+        logging.getLogger().addHandler(Handler())
+        return output
+
 
 class NanoverClientUtilities(NanoverSharedUtilities):
+    @staticmethod
+    def list_discovery(
+        *, address: str | None = None, port: int | None = None, duration=5.0
+    ):
+        with DiscoveryClient(address, port) as discovery_client:
+            for hub in discovery_client.search_for_services(duration):
+                address = get_websocket_address_from_hub(hub)
+                print(f"'{hub.name}' @ {address}")
+
     @classmethod
     def from_client(cls, client: NanoverImdClient):
         return cls(client)
@@ -121,16 +209,21 @@ class NanoverClientUtilities(NanoverSharedUtilities):
     def current_frame(self) -> FrameData:
         return self.client.current_frame
 
+    def use_recording_commands(self):
+        self.app_server.run_command("use_recording_commands", {})
 
-class NanoverServerUtilities(NanoverSharedUtilities):
+    def use_transform_handles(self):
+        self.app_server.run_command("use_transform_handles", {})
+
+    def dont_send_solvent(self):
+        self.app_server.run_command("dont_send_solvent", {})
+
+
+class NanoverRunnerUtilities(NanoverSharedUtilities):
     _recording_path: str | None = None
     _recording_count = 0
     _recorder: BackgroundRecordingContext | None = None
     _next_checkpoint_index = 0
-
-    @staticmethod
-    def from_client(client: NanoverImdClient):
-        return NanoverClientUtilities.from_client(client)
 
     @classmethod
     def from_runner(cls, runner: OmniRunner):
@@ -151,41 +244,18 @@ class NanoverServerUtilities(NanoverSharedUtilities):
         solvent = universe.select_atoms("not resname HOH").indices
         self.runner.app_server.shared_frame_options.particles_subset = solvent
 
-    def show_logging(self):
-        output = Output()
-
-        class Handler(logging.Handler):
-            def emit(self, record: logging.LogRecord):
-                with output:
-                    print(self.format(record))
-
-        logging.getLogger().addHandler(Handler())
-        return output
-
-    def notify_all(self, message: str | None = None, **kwargs):
-        if message is not None:
-            kwargs["message"] = message
-
-        for command in self.runner.app_server.commands:
-            if command.endswith("/notify"):
-                self.runner.app_server.run_command(command, kwargs)
-
-    def define_command(
-        self, key: str, *, handler: CommandHandler, icon="❓", label="unnamed command"
-    ):
-        self.runner.app_server.register_command(
-            key, callback=handler, icon=icon, label=label
-        )
-
-    def remove_command(self, key):
-        self.runner.app_server.unregister_command(key)
-
     def show_controls(self):
         show_runner_controls(self.runner)
 
     def start_recording(self):
         self.stop_recording()
-        self._recording_path = f"RECORDING-{self._recording_count}-{self.runner.simulation.name}.nanover.zip"
+
+        name = (
+            self.runner.simulation.name
+            if self.runner.simulation is not None
+            else "empty"
+        )
+        self._recording_path = f"RECORDING-{self._recording_count}-{name}.nanover.zip"
         self._recorder = record_from_runner(self.runner, self._recording_path)
         self._recording_count += 1
         self.notify_all(f"STARTED RECORDING to {self._recording_path}")
@@ -230,42 +300,9 @@ class NanoverServerUtilities(NanoverSharedUtilities):
 
         use_transform_handles(self)
 
-    def intersect_transform_handles(self, point) -> dict | None:
-        for key, handle in self.handles.all_prefixed_items():
-            object_to_root = self.transforms.fetch_transform_root(handle["parent"])
-            local_point = object_to_root.points_parent_to_local(point)
-            center, radius = handle["sphere"]
-            if np.linalg.norm(np.subtract(local_point, center)) < radius:
-                return handle
-        return None
-
-    def make_ghost_from_mdanalysis(self, key: str, *, atoms):
-        from nanover.jupyter.ghosts import GhostMoleculeData, GhostMoleculeObject
-
-        return GhostMoleculeObject.from_ghost_data(
-            key,
-            ghost_data=GhostMoleculeData.from_atom_group(atoms),
-            utilities=self,
-        )
-
-    def make_ghost_from_frame_data(
-        self, key: str, *, frame_data: FrameData, atom_indices: Iterable[int]
-    ):
-        from nanover.jupyter.ghosts import GhostMoleculeData, GhostMoleculeObject
-
-        ghost_data = GhostMoleculeData.from_frame_data(
-            frame_data, atom_indices=atom_indices
-        )
-
-        return GhostMoleculeObject.from_ghost_data(
-            key,
-            ghost_data=ghost_data,
-            utilities=self,
-        )
-
 
 class ModesManager:
-    def __init__(self, utilities: NanoverServerUtilities):
+    def __init__(self, utilities: NanoverSharedUtilities):
         self._utilities = utilities
         self._active_mode = Mode()
         self._modes = {"normal": Mode()}
@@ -301,14 +338,14 @@ class ModesManager:
                     key=key, cursor=cursor, button=button
                 )
 
-        self._utilities.runner.app_server.imd.interaction_started.add_callback(
+        self._utilities.app_server.imd.interaction_started.add_callback(
             on_interaction_started
         )
-        self._utilities.runner.app_server.imd.interaction_stopped.add_callback(
+        self._utilities.app_server.imd.interaction_stopped.add_callback(
             on_interaction_stopped
         )
 
-        self._utilities.runner.app_server.imd.interaction_updated.add_callback(
+        self._utilities.app_server.imd.interaction_updated.add_callback(
             on_interaction_updated
         )
 
@@ -317,7 +354,7 @@ class ModesManager:
                 if key.startswith("cursor"):
                     on_cursor_updated(key=key, cursor=value)
 
-        self._utilities.runner.app_server.state_dictionary.content_updated.add_callback(
+        self._utilities.app_server.state_dictionary.content_updated.add_callback(
             on_state_updated
         )
 
@@ -344,7 +381,7 @@ class ModesManager:
         mode = self._modes.pop(name, None)
 
         if mode is not None:
-            self._utilities.runner.app_server.unregister_command(f"user/mode/{name}")
+            self._utilities.remove_command(f"user/mode/{name}")
 
     def clear_all_modes(self):
         for mode in set(self._modes.keys()):
@@ -363,7 +400,7 @@ class ResourceRecord:
 
 
 class ResourcesManager:
-    def __init__(self, utilities: NanoverServerUtilities):
+    def __init__(self, utilities: NanoverSharedUtilities):
         self._utilities = utilities
         self._resources: dict[str, ResourceRecord] = {}
 
@@ -405,6 +442,10 @@ class StateKeysUtility:
     @classmethod
     def from_client(cls, client: NanoverImdClient):
         return cls(client)
+
+    @classmethod
+    def from_app_server(cls, app_server: StateService):
+        return cls(app_server)
 
     def __init__(self, state: StateService):
         self._state = state

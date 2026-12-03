@@ -3,8 +3,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from . import Mode, NanoverJupyterUtilities
 from .transform_grabbing import TransformGrabbingContext
+from .utilities import Mode, NanoverRunnerUtilities
 
 _HOVER_CIRCLE_POINTS = 16
 _HOVER_CIRCLE_ANGLES = [
@@ -21,7 +21,7 @@ class HandleGrabData:
     handle: dict
 
 
-def use_transform_handles(utilities: NanoverJupyterUtilities):
+def use_transform_handles(utilities: NanoverRunnerUtilities):
     """
     Add a mode that highlights hovered handles and allows grabbing and manipulation of them to manipulate the
     corresponding transform by pressing the primary button.
