@@ -9,7 +9,7 @@ from .nglclient import NGLClient as NGLClient
 from .utilities import (
     InteractionsUtility as InteractionsUtility,
     NanoverClientUtilities as NanoverClientUtilities,
-    NanoverServerUtilities as NanoverJupyterUtilities,  # noqa: F401
-    NanoverServerUtilities as NanoverServerUtilities,
+    NanoverRunnerUtilities as NanoverJupyterUtilities,  # noqa: F401
+    NanoverRunnerUtilities as NanoverRunnerUtilities,
     SceneObjectsUtility as SceneObjectsUtility,
 )
