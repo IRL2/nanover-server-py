@@ -209,6 +209,15 @@ class NanoverClientUtilities(NanoverSharedUtilities):
     def current_frame(self) -> FrameData:
         return self.client.current_frame
 
+    def use_recording_commands(self):
+        self.app_server.run_command("use_recording_commands", {})
+
+    def use_transform_handles(self):
+        self.app_server.run_command("use_transform_handles", {})
+
+    def dont_send_solvent(self):
+        self.app_server.run_command("dont_send_solvent", {})
+
 
 class NanoverRunnerUtilities(NanoverSharedUtilities):
     _recording_path: str | None = None
@@ -240,7 +249,9 @@ class NanoverRunnerUtilities(NanoverSharedUtilities):
 
     def start_recording(self):
         self.stop_recording()
-        self._recording_path = f"RECORDING-{self._recording_count}-{self.runner.simulation.name}.nanover.zip"
+
+        name = self.runner.simulation.name if self.runner.simulation is not None else "empty"
+        self._recording_path = f"RECORDING-{self._recording_count}-{name}.nanover.zip"
         self._recorder = record_from_runner(self.runner, self._recording_path)
         self._recording_count += 1
         self.notify_all(f"STARTED RECORDING to {self._recording_path}")
