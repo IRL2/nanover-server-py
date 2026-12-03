@@ -283,17 +283,18 @@ def _add_mda_attributes_to_frame_data(u: Universe, frame_data: FrameData):
     """
     guesser = DefaultGuesser(u)
 
+    def convert_element_name(name):
+        # When MDAnalysis guesses an element symbol, it returns it fully
+        # in upper case. We need to fix the case before we can query our
+        # table.
+        guess = guesser.guess_atom_element(name)
+        return ELEMENT_INDEX.get(guess.capitalize(), 0)
+
     for group, attribute, frame_key in ALL_MDA_ATTRIBUTES:
         with suppress(AttributeError):
             field = _get_mda_attribute(u, group, attribute)
             if frame_key == keys.PARTICLE_ELEMENTS:
-                # When MDAnalysis guesses an element symbol, it returns it fully
-                # in upper case. We need to fix the case before we can query our
-                # table.
-                field = [
-                    ELEMENT_INDEX[guesser.guess_atom_element(name).capitalize()]
-                    for name in field
-                ]
+                field = [convert_element_name(name) for name in field]
             frame_data[frame_key] = field
 
 
