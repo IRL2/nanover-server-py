@@ -13,6 +13,7 @@ import numpy as np
 from ipywidgets import Output
 
 from nanover.app import OmniRunner
+from nanover.app.discovery import DiscoveryEndpoint
 from nanover.app.record import BackgroundRecordingContext, record_from_runner
 from nanover.app.selection import (
     INTERACTION_METHOD_DEFAULT,
@@ -27,6 +28,7 @@ from nanover.client.app_client import NanoverImdClient
 from nanover.core import AppServerMinimalImd, get_websocket_address_from_hub
 from nanover.core.app_server import StateService
 from nanover.core.types import CommandHandler
+from nanover.essd import DiscoveryClient
 from nanover.imd import ParticleInteraction
 from nanover.imd.imd_state import interaction_to_dict
 from nanover.mdanalysis import frame_data_to_mdanalysis
@@ -35,7 +37,6 @@ from nanover.trajectory.frame_dict import MINIMUM_USABLE_FRAME_KEYS
 from nanover.utilities.change_buffers import DictionaryChange
 from nanover.utilities.transforms import Transform, matrix_from_state_transform
 
-from ..essd import DiscoveryClient
 from .controls import show_app_server_controls, show_runner_controls
 from .modes import Mode
 
@@ -188,6 +189,14 @@ class NanoverSharedUtilities(ABC):
 
 
 class NanoverClientUtilities(NanoverSharedUtilities):
+    @staticmethod
+    def list_discovery_web(host: str):
+        for item in DiscoveryEndpoint.from_host(host).get_listing():
+            info = item["info"]
+            print(
+                f"{item['code']}: '{info['name']}' @ {info.get('wss', info.get('ws', 'UNKNOWN'))}"
+            )
+
     @staticmethod
     def list_discovery(
         *, address: str | None = None, port: int | None = None, duration=5.0

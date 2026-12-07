@@ -134,8 +134,8 @@ def update_universe_from_framedata(universe: Universe, frame: FrameData):
 
     # box vectors / unitcell
     with suppress(MissingDataError):
-        universe.triclinic_dimensions = frame.box_vectors
-        universe.trajectory.ts.triclinic_dimensions = frame.box_vectors
+        universe.triclinic_dimensions = frame.box_vectors * 10
+        universe.trajectory.ts.triclinic_dimensions = frame.box_vectors * 10
 
     # chains
     def get_chain_name(particle_index):
