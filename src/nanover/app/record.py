@@ -86,13 +86,15 @@ def message_events_from_websocket(websocket: Connection):
     with suppress(ConnectionClosed), websocket:
         # explicitly request all data
         websocket.send(
-            {
-                "control": {
-                    "frame.particle_subset": None,
-                    "frame.discard_velocities": False,
-                    "frame.discard_forces": False,
+            msgpack.packb(
+                {
+                    "control": {
+                        "frame.particles_subset": None,
+                        "frame.discard_velocities": False,
+                        "frame.discard_forces": False,
+                    }
                 }
-            }
+            )
         )
 
         for data in websocket:
