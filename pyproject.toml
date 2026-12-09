@@ -68,7 +68,6 @@ dev=[
     "mock",
     # type checking
     "ruff",
-    "mypy",
     "ty",
     "rich",
     "typing_extensions",
@@ -85,11 +84,6 @@ nanover-advertise = "nanover.app.cli.advertise_cli:main"
 nanover-essd-list = "nanover.essd.list_cli:main"
 nanover-dump-state = "nanover.recording.cli.dump_cli:main"
 nanover-split-recording = "nanover.recording.cli.split_cli:main"
-
-[tool.mypy]
-ignore_missing_imports = true
-check_untyped_defs = true
-allow_redefinition = true
 
 [tool.ty.analysis]
 replace-imports-with-any = ["MDAnalysis.**", "openmm.unit"]
