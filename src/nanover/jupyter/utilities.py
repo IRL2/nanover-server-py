@@ -44,12 +44,12 @@ from .modes import Mode
 
 
 @contextmanager
-def log_and_ignore_exceptions(logger=None):
+def suppress_and_log_exceptions(logger=None):
     logger = logger or getLogger()
     try:
         yield
     except Exception:
-        logger.exception("IGNORED")
+        logger.exception("Suppressed exception:")
 
 
 class NanoverSharedUtilities(ABC):
@@ -330,19 +330,19 @@ class ModesManager:
         prev_cursors: dict[str, dict] = {}
 
         def on_interaction_started(*, key: str, interaction: ParticleInteraction):
-            with log_and_ignore_exceptions():
+            with suppress_and_log_exceptions():
                 self._active_mode.on_interaction_started(
                     key=key, interaction=interaction
                 )
 
         def on_interaction_stopped(*, key: str, interaction: ParticleInteraction):
-            with log_and_ignore_exceptions():
+            with suppress_and_log_exceptions():
                 self._active_mode.on_interaction_stopped(
                     key=key, interaction=interaction
                 )
 
         def on_interaction_updated(*, key: str, interaction: ParticleInteraction):
-            with log_and_ignore_exceptions():
+            with suppress_and_log_exceptions():
                 self._active_mode.on_interaction_updated(
                     key=key, interaction=interaction
                 )
@@ -351,7 +351,8 @@ class ModesManager:
             prev_cursor = prev_cursors.get(key, {})
             prev_cursors[key] = cursor
 
-            self._active_mode.on_cursor_updated(key=key, cursor=cursor)
+            with suppress_and_log_exceptions():
+                self._active_mode.on_cursor_updated(key=key, cursor=cursor)
 
             prev_held = set(prev_cursor.get("heldbuttons", []))
             next_held = set(cursor.get("heldbuttons", []))
@@ -359,12 +360,12 @@ class ModesManager:
             released = prev_held - next_held
 
             for button in pressed:
-                with log_and_ignore_exceptions():
+                with suppress_and_log_exceptions():
                     self._active_mode.on_button_pressed(
                         key=key, cursor=cursor, button=button
                     )
             for button in released:
-                with log_and_ignore_exceptions():
+                with suppress_and_log_exceptions():
                     self._active_mode.on_button_released(
                         key=key, cursor=cursor, button=button
                     )
@@ -383,7 +384,7 @@ class ModesManager:
         def on_state_updated(*, access_token: str, change: DictionaryChange):
             for key, value in change.updates.items():
                 if key.startswith("cursor"):
-                    with log_and_ignore_exceptions():
+                    with suppress_and_log_exceptions():
                         on_cursor_updated(key=key, cursor=value)
 
         self._utilities.app_server.state_dictionary.content_updated.add_callback(
@@ -394,12 +395,12 @@ class ModesManager:
         if notify:
             self._utilities.notify_all(f"MODE {name}")
 
-        with log_and_ignore_exceptions():
+        with suppress_and_log_exceptions():
             self._active_mode.on_exit()
 
         self._active_mode = self._modes[name]
 
-        with log_and_ignore_exceptions():
+        with suppress_and_log_exceptions():
             self._active_mode.on_enter()
 
     def add_normal_mode(self):
