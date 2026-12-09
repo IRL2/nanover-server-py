@@ -2,7 +2,7 @@
 Example of using selections to hide solvent by residue name.
 """
 
-from nanover.websocket import NanoverImdClient
+from nanover.client import NanoverImdClient
 from nanover.mdanalysis import frame_data_to_mdanalysis
 from nanover.trajectory import FrameData
 
