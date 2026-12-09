@@ -8,7 +8,7 @@ from nanover.essd.utils import get_broadcastable_test_ip
 from nanover.imd import ParticleInteraction
 from nanover.testing import assert_equal_soon, assert_in_soon
 from nanover.trajectory import FrameData, keys
-from nanover.websocket import NanoverImdClient
+from nanover.client import NanoverImdClient
 
 from .test_frame_server import disjoint_frame_data, simple_frame_data
 

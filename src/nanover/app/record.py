@@ -36,6 +36,10 @@ class BackgroundRecordingContext:
         self.future = self._threads.submit(self._record)
         self.future.add_done_callback(lambda _: self.close)
 
+    @property
+    def message_count(self):
+        return len(self._writer.index)
+
     def _record(self):
         with self._writer:
             for event in message_events_from_websocket(self._connection):
@@ -86,13 +90,15 @@ def message_events_from_websocket(websocket: Connection):
     with suppress(ConnectionClosed), websocket:
         # explicitly request all data
         websocket.send(
-            {
-                "control": {
-                    "frame.particle_subset": None,
-                    "frame.discard_velocities": False,
-                    "frame.discard_forces": False,
+            msgpack.packb(
+                {
+                    "control": {
+                        "frame.particles_subset": None,
+                        "frame.discard_velocities": False,
+                        "frame.discard_forces": False,
+                    }
                 }
-            }
+            )
         )
 
         for data in websocket:
