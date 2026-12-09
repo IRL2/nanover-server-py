@@ -92,6 +92,17 @@ class Transform:
         )
 
     @classmethod
+    def from_look_at(
+        cls,
+        camera: Iterable[float] = (0, 0, 0),
+        target: Iterable[float] = (0, 0, 1),
+        up: Iterable[float] = (0, 1, 0),
+    ):
+        return cls.from_local_to_parent_matrix(
+            look_matrix(np.subtract(target, camera), upward=up)
+        )
+
+    @classmethod
     def from_state_transform(cls, transform: Iterable[float]):
         return cls.from_local_to_parent_matrix(matrix_from_state_transform(transform))
 

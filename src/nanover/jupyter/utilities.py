@@ -3,9 +3,11 @@ import logging
 import time
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import partial
 from itertools import count
+from logging import getLogger
 from os import PathLike
 from typing import Any, TypedDict
 
@@ -39,6 +41,15 @@ from nanover.utilities.transforms import Transform, matrix_from_state_transform
 
 from .controls import show_app_server_controls, show_runner_controls
 from .modes import Mode
+
+
+@contextmanager
+def log_and_ignore_exceptions(logger=None):
+    logger = logger or getLogger()
+    try:
+        yield
+    except Exception:
+        logger.exception("IGNORED")
 
 
 class NanoverSharedUtilities(ABC):
@@ -319,13 +330,22 @@ class ModesManager:
         prev_cursors: dict[str, dict] = {}
 
         def on_interaction_started(*, key: str, interaction: ParticleInteraction):
-            self._active_mode.on_interaction_started(key=key, interaction=interaction)
+            with log_and_ignore_exceptions():
+                self._active_mode.on_interaction_started(
+                    key=key, interaction=interaction
+                )
 
         def on_interaction_stopped(*, key: str, interaction: ParticleInteraction):
-            self._active_mode.on_interaction_stopped(key=key, interaction=interaction)
+            with log_and_ignore_exceptions():
+                self._active_mode.on_interaction_stopped(
+                    key=key, interaction=interaction
+                )
 
         def on_interaction_updated(*, key: str, interaction: ParticleInteraction):
-            self._active_mode.on_interaction_updated(key=key, interaction=interaction)
+            with log_and_ignore_exceptions():
+                self._active_mode.on_interaction_updated(
+                    key=key, interaction=interaction
+                )
 
         def on_cursor_updated(*, key: str, cursor: dict):
             prev_cursor = prev_cursors.get(key, {})
@@ -339,13 +359,15 @@ class ModesManager:
             released = prev_held - next_held
 
             for button in pressed:
-                self._active_mode.on_button_pressed(
-                    key=key, cursor=cursor, button=button
-                )
+                with log_and_ignore_exceptions():
+                    self._active_mode.on_button_pressed(
+                        key=key, cursor=cursor, button=button
+                    )
             for button in released:
-                self._active_mode.on_button_released(
-                    key=key, cursor=cursor, button=button
-                )
+                with log_and_ignore_exceptions():
+                    self._active_mode.on_button_released(
+                        key=key, cursor=cursor, button=button
+                    )
 
         self._utilities.app_server.imd.interaction_started.add_callback(
             on_interaction_started
@@ -361,7 +383,8 @@ class ModesManager:
         def on_state_updated(*, access_token: str, change: DictionaryChange):
             for key, value in change.updates.items():
                 if key.startswith("cursor"):
-                    on_cursor_updated(key=key, cursor=value)
+                    with log_and_ignore_exceptions():
+                        on_cursor_updated(key=key, cursor=value)
 
         self._utilities.app_server.state_dictionary.content_updated.add_callback(
             on_state_updated
@@ -370,9 +393,14 @@ class ModesManager:
     def enter_mode(self, name="normal", *, notify=True):
         if notify:
             self._utilities.notify_all(f"MODE {name}")
-        self._active_mode.on_exit()
+
+        with log_and_ignore_exceptions():
+            self._active_mode.on_exit()
+
         self._active_mode = self._modes[name]
-        self._active_mode.on_enter()
+
+        with log_and_ignore_exceptions():
+            self._active_mode.on_enter()
 
     def add_normal_mode(self):
         self.add_mode(Mode(), "normal")

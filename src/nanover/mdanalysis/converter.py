@@ -153,16 +153,20 @@ def update_universe_from_framedata(universe: Universe, frame: FrameData):
         )
 
 
-def frame_data_to_mdanalysis(frame: FrameData) -> Universe:
+def frame_data_to_mdanalysis(
+    frame: FrameData, to_guess: list[str] | None = None
+) -> Universe:
     """
     Converts from a NanoVer :class:`FrameData` object to an MDAnalysis universe.
 
     :param frame: NanoVer :class:`FrameData` object.
+    :param to_guess: Additional topology attributes to guess using MDAnalysis.
     :return: MDAnalysis :class:`Universe` constructed from the given FrameData.
     """
     params = _get_universe_constructor_params(frame)
     universe = Universe.empty(**params)
     update_universe_from_framedata(universe, frame)
+    universe.guess_TopologyAttrs(to_guess=to_guess)
 
     return universe
 
