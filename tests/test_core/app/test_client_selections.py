@@ -2,7 +2,7 @@ import pytest
 from nanover.app import NanoverImdApplication
 from nanover.testing import assert_equal_soon, assert_in_soon
 from nanover.testing.asserts import assert_true_soon
-from nanover.websocket import NanoverImdClient
+from nanover.client import NanoverImdClient
 
 
 def assert_selections_base_equal(selection, name, particle_ids):

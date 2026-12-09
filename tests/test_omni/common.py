@@ -8,7 +8,7 @@ from nanover.app import (
 )
 from nanover.core import AppServer, Simulation
 from nanover.trajectory import FrameData
-from nanover.websocket import NanoverImdClient
+from nanover.client import NanoverImdClient
 
 ARGON_XML_PATH = "argon_simulation.xml"
 

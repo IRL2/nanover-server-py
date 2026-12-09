@@ -10,7 +10,7 @@ from nanover.core import AppServer
 from nanover.essd import DiscoveryServer
 from nanover.essd.server import BROADCAST_PORT
 from nanover.essd.utils import get_broadcastable_test_ip
-from nanover.websocket import NanoverImdClient
+from nanover.client import NanoverImdClient
 
 DISCOVERY_DELAY = 0.05
 AUTOCONNECT_SEARCH_TIME = 0.5
