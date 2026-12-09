@@ -240,7 +240,13 @@ class _WebSocketClientHandler:
             for key, value in control.items()
             if key.startswith("frame.")
         }
-        self.frame_options = dataclasses.replace(self.frame_options, **frame_changes)
+        # TODO: just use a dict?
+        try:
+            self.frame_options = dataclasses.replace(
+                self.frame_options, **frame_changes
+            )
+        except TypeError:
+            self._logger.exception("Couldn't understand frame options.")
 
     def listen(self, frame_interval=1 / 30, state_interval=1 / 30):
         # TODO: error handling!!
