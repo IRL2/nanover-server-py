@@ -73,3 +73,26 @@ def closest_point_on_polyline(points: list, target):
         index=int(index),
         t=t[index],
     )
+
+
+@dataclass(kw_only=True)
+class ClosestPointPointsetResult:
+    point: np.ndarray
+    distance: float
+    index: int
+
+
+def closest_point_in_pointset(points: list, target):
+    # each point to target delta
+    ptp1 = np.subtract(target, points)
+    # each point to target length squared
+    p1p2dot = (ptp1 * ptp1).sum(1)
+
+    # index of closest point to target minimum length squared
+    index = np.argmin(p1p2dot)
+
+    return ClosestPointPointsetResult(
+        point=points[index],
+        distance=float(np.sqrt(p1p2dot[index])),
+        index=int(index),
+    )
