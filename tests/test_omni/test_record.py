@@ -3,6 +3,7 @@ import time
 import numpy as np
 from nanover.app import record_from_runner
 from nanover.recording.reading import iter_recording_file
+from nanover.testing.asserts import assert_true_soon
 from nanover.trajectory import FrameData
 from nanover.trajectory.keys import PARTICLE_POSITIONS
 from nanover.utilities.change_buffers import DictionaryChange
@@ -18,15 +19,18 @@ def record_frames_and_state(runner, path):
     Record a runner while it publishes a state change and a few frames, giving the recorder time to connect and to
     receive each one.
     """
-    with record_from_runner(runner, path):
-        time.sleep(0.5)
+    with record_from_runner(runner, path) as context:
+        def send_and_wait(frame):
+            prev = context.message_count
+            runner.app_server.frame_publisher.send_frame(frame)
+            assert_true_soon(lambda: prev < context.message_count)
+
         runner.app_server.update_state(DictionaryChange(updates={"test.key": "value"}))
+
         for i in range(FRAME_COUNT):
             frame = FrameData()
             frame.particle_positions = POSITIONS + i
-            runner.app_server.frame_publisher.send_frame(frame)
-            time.sleep(0.1)
-        time.sleep(0.5)
+            send_and_wait(frame)
 
 
 def read_frames_and_updates(path):

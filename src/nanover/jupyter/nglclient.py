@@ -10,9 +10,9 @@ import MDAnalysis as mda
 import nglview
 from nglview import NGLWidget
 
+from nanover.client import NanoverImdClient
 from nanover.mdanalysis import frame_data_to_mdanalysis
 from nanover.trajectory import FrameData, MissingDataError, keys
-from nanover.websocket import NanoverImdClient
 
 
 class NGLClient(NanoverImdClient):
