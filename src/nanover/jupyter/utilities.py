@@ -203,18 +203,15 @@ class NanoverSharedUtilities(ABC):
         return output
 
     def get_first_headset_transform(self, snap_rotation=False):
-        def get_first_headset_position_rotation():
-            with self.app_server.lock_state() as state:
-                avatar = next(
-                    (value for key, value in state.items() if key.startswith("avatar."))
-                )
-            head = next(
-                value for value in avatar["components"] if "headset" in value["name"]
+        with self.app_server.lock_state() as state:
+            avatar = next(
+                (value for key, value in state.items() if key.startswith("avatar."))
             )
+        head = next(
+            value for value in avatar["components"] if "headset" in value["name"]
+        )
 
-            return head["position"], head["rotation"]
-
-        position, rotation = get_first_headset_position_rotation()
+        position, rotation = head["position"], head["rotation"]
 
         if snap_rotation:
             rotation = snap_quaternion_to_y_axis(rotation)
