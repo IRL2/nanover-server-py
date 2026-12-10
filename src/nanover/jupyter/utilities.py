@@ -753,6 +753,21 @@ class TransformsUtility(StateKeysUtility):
 
         return Transform.from_local_to_parent_matrix(matrix)
 
+    def compute_transform_in_other(self, child: str, parent: str):
+        """Compute the transform that maps one transform to be a child of another."""
+        child_t = self.fetch_transform_root(child)
+        parent_t = self.fetch_transform_root(parent)
+
+        return Transform.from_local_to_parent_matrix(
+            parent_t.parent_to_local_matrix @ child_t.local_to_parent_matrix
+        )
+
+    def reparent_point(self, prev_parent: str, next_parent: str, point):
+        """Given a point relative to one parent transform, return it relative to another."""
+        return self.compute_transform_in_other(
+            prev_parent, next_parent
+        ).point_local_to_parent(point)
+
 
 class TransformHandlesUtility(StateKeysUtility):
     prefix = "handle."
