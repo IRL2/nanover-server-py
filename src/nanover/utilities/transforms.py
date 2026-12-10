@@ -24,6 +24,12 @@ def look_matrix(forward, *, upward=(0, 1, 0)):
     return matrix
 
 
+def snap_quaternion_to_y_axis(quaternion):
+    snapped = np.array([0, quaternion[1], 0, quaternion[3]])
+    snapped /= np.linalg.norm(snapped)
+    return snapped
+
+
 def unpack_partial_state_transform(transform: Iterable[float]):
     """Pad partial state transform iterable up to full length with components of identity state transform."""
     i = -1

@@ -37,7 +37,11 @@ from nanover.mdanalysis import frame_data_to_mdanalysis
 from nanover.trajectory import FrameData
 from nanover.trajectory.frame_dict import MINIMUM_USABLE_FRAME_KEYS
 from nanover.utilities.change_buffers import DictionaryChange
-from nanover.utilities.transforms import Transform, matrix_from_state_transform
+from nanover.utilities.transforms import (
+    Transform,
+    matrix_from_state_transform,
+    snap_quaternion_to_y_axis,
+)
 
 from .controls import show_app_server_controls, show_runner_controls
 from .modes import Mode
@@ -197,6 +201,26 @@ class NanoverSharedUtilities(ABC):
 
         logging.getLogger().addHandler(Handler())
         return output
+
+    def get_first_headset_transform(self, snap_rotation=False):
+        def get_first_headset_position_rotation():
+            with self.app_server.lock_state() as state:
+                avatar = next(
+                    (value for key, value in state.items() if key.startswith("avatar."))
+                )
+            head = next(
+                value for value in avatar["components"] if "headset" in value["name"]
+            )
+
+            return head["position"], head["rotation"]
+
+        position, rotation = get_first_headset_position_rotation()
+
+        if snap_rotation:
+            rotation = snap_quaternion_to_y_axis(rotation)
+
+        transform = Transform.from_state_transform([*position, *rotation])
+        return transform
 
 
 class NanoverClientUtilities(NanoverSharedUtilities):
