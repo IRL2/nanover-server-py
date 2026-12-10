@@ -764,7 +764,9 @@ class TransformsUtility(StateKeysUtility):
 
     def reparent_point(self, prev_parent: str, next_parent: str, point):
         """Given a point relative to one parent transform, return it relative to another."""
-        return self.compute_transform_in_other(prev_parent, next_parent).point_local_to_parent(point)
+        return self.compute_transform_in_other(
+            prev_parent, next_parent
+        ).point_local_to_parent(point)
 
 
 class TransformHandlesUtility(StateKeysUtility):
