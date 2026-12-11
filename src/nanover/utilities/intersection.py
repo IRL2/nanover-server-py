@@ -11,6 +11,8 @@ class PointAlongResult:
 
 
 def point_at_distance_along_polyline(points: list, distance):
+    assert len(points) >= 2
+
     # each point to next delta
     p1p2 = np.diff(points, axis=0)
     # each point to next length
@@ -46,6 +48,8 @@ class ClosestPointResult:
 
 
 def closest_point_on_polyline(points: list, target):
+    assert len(points) >= 2
+
     # each point to next delta
     p1p2 = np.diff(points, axis=0)
     # each point to next length squared
@@ -83,6 +87,8 @@ class ClosestPointPointsetResult:
 
 
 def closest_point_in_pointset(points: list, target):
+    assert len(points) > 0
+
     # each point to target delta
     ptp1 = np.subtract(target, points)
     # each point to target length squared
