@@ -6,6 +6,7 @@ import json
 import select
 import time
 from collections.abc import Iterable
+from logging import getLogger
 
 from nanover.essd.server import BROADCAST_PORT, configure_reusable_socket
 from nanover.essd.servicehub import MAXIMUM_MESSAGE_SIZE, ServiceHub
@@ -28,7 +29,12 @@ class DiscoveryClient:
 
     def _connect(self, port):
         self._socket = configure_reusable_socket()
-        self._socket.bind((self.address, port))
+
+        try:
+            self._socket.bind((self.address, port))
+        except PermissionError:
+            getLogger().exception(f"failed socket.bind({(self.address, port)})")
+            raise
 
     def _check_for_messages(self, timeout):
         socket_list = [self._socket]
