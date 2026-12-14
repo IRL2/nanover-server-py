@@ -3,11 +3,10 @@ A module containing a Extremely Simple Service Discovery client.
 """
 
 import json
-from logging import getLogger
-
 import select
 import time
 from collections.abc import Iterable
+from logging import getLogger
 
 from nanover.essd.server import BROADCAST_PORT, configure_reusable_socket
 from nanover.essd.servicehub import MAXIMUM_MESSAGE_SIZE, ServiceHub
