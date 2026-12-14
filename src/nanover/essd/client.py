@@ -3,6 +3,8 @@ A module containing a Extremely Simple Service Discovery client.
 """
 
 import json
+from logging import getLogger
+
 import select
 import time
 from collections.abc import Iterable
@@ -28,7 +30,12 @@ class DiscoveryClient:
 
     def _connect(self, port):
         self._socket = configure_reusable_socket()
-        self._socket.bind((self.address, port))
+
+        try:
+            self._socket.bind((self.address, port))
+        except PermissionError:
+            getLogger().exception(f"failed socket.bind({(self.address, port)})")
+            raise
 
     def _check_for_messages(self, timeout):
         socket_list = [self._socket]
